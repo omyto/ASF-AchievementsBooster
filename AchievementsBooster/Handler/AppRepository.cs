@@ -46,7 +46,7 @@ internal sealed class AppRepository(Booster booster) {
       return;
     }
 
-    Dictionary<uint, string>? ownedGames = await Booster.Bot.ArchiHandler.GetOwnedGames(Booster.Bot.SteamID).ConfigureAwait(false);
+    Dictionary<uint, string>? ownedGames = await Booster.Bot.ArchiHandler.GetOwnedGames(Booster.Bot.SteamID, cancellationToken).ConfigureAwait(false);
     cancellationToken.ThrowIfCancellationRequested();
 
     if (ownedGames == null || ownedGames.Count == 0) {

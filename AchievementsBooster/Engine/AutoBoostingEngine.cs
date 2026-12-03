@@ -105,7 +105,7 @@ internal sealed class AutoBoostingEngine : BoostingEngineBase {
 
   private async Task<bool> PlayBoostingApps(CancellationToken cancellationToken) {
     cancellationToken.ThrowIfCancellationRequested();
-    (bool success, string message) = await Booster.Bot.Actions.Play(CurrentBoostingApps.Keys.ToList()).ConfigureAwait(false);
+    (bool success, string message) = await Booster.Bot.Actions.Play(CurrentBoostingApps.Keys.ToList(), cancellationToken: cancellationToken).ConfigureAwait(false);
     if (!success) {
       Booster.Logger.Warning(string.Format(CultureInfo.CurrentCulture, Messages.BoostingFailed, message));
     }
@@ -117,7 +117,7 @@ internal sealed class AutoBoostingEngine : BoostingEngineBase {
     await HoursBooster.Instance.Update(Booster, cancellationToken).ConfigureAwait(false);
 
     if (HoursBooster.Instance.ReadyToBoostGames.Count > 0) {
-      (bool success, string message) = await Booster.Bot.Actions.Play(HoursBooster.Instance.ReadyToBoostGames).ConfigureAwait(false);
+      (bool success, string message) = await Booster.Bot.Actions.Play(HoursBooster.Instance.ReadyToBoostGames, cancellationToken: cancellationToken).ConfigureAwait(false);
       if (success) {
         HasTriggeredPlay = true;
         Booster.Logger.Info($"Boosting hours {HoursBooster.Instance.ReadyToBoostGames.Count} game(s): {string.Join(",", HoursBooster.Instance.ReadyToBoostGames)}");
