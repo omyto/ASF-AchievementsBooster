@@ -1,0 +1,9 @@
+<Solution>
+  <Configurations>
+    <BuildType Name="Debug" />
+    <BuildType Name="DebugFast" />
+    <BuildType Name="Release" />
+  </Configurations>
+  <Project Path="AchievementsBooster/AchievementsBooster.csproj" />
+  <Project Path="ArchiSteamFarm/ArchiSteamFarm/ArchiSteamFarm.csproj" />
+</Solution>
