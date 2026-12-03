@@ -41,11 +41,11 @@ internal sealed class SteamClientHandler : ClientMsgHandler {
     ArgumentNullException.ThrowIfNull(packetMsg);
     switch (packetMsg.MsgType) {
       case EMsg.ClientGetUserStatsResponse:
-        ClientMsgProtobuf<CMsgClientGetUserStatsResponse> getUserStatsResponse = new(packetMsg);
+        ClientMsgProtobuf<CMsgClientGetUserStatsResponse> getUserStatsResponse = new(packetMsg, SteamKitProtobuf.Model);
         Client.PostCallback(new GetUserStatsResponseCallback(packetMsg.TargetJobID, getUserStatsResponse.Body));
         break;
       case EMsg.ClientStoreUserStatsResponse:
-        ClientMsgProtobuf<CMsgClientStoreUserStatsResponse> storeUserStatsResponse = new(packetMsg);
+        ClientMsgProtobuf<CMsgClientStoreUserStatsResponse> storeUserStatsResponse = new(packetMsg, SteamKitProtobuf.Model);
         Client.PostCallback(new StoreUserStatsResponseCallback(packetMsg.TargetJobID, storeUserStatsResponse.Body));
         break;
       default:
@@ -69,7 +69,7 @@ internal sealed class SteamClientHandler : ClientMsgHandler {
       throw new BotDisconnectedException();
     }
 
-    ClientMsgProtobuf<CMsgClientStoreUserStats2> request = new(EMsg.ClientStoreUserStats2) {
+    ClientMsgProtobuf<CMsgClientStoreUserStats2> request = new(EMsg.ClientStoreUserStats2, SteamKitProtobuf.Model) {
       SourceJobID = Client.GetNextJobID(),
       Body = {
         game_id = appID,
@@ -92,7 +92,7 @@ internal sealed class SteamClientHandler : ClientMsgHandler {
       throw new BotDisconnectedException();
     }
 
-    ClientMsgProtobuf<CMsgClientGetUserStats> request = new(EMsg.ClientGetUserStats) {
+    ClientMsgProtobuf<CMsgClientGetUserStats> request = new(EMsg.ClientGetUserStats, SteamKitProtobuf.Model) {
       SourceJobID = Client.GetNextJobID(),
       Body = {
         game_id = appID,
