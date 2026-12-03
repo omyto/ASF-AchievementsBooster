@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using ArchiSteamFarm.Localization;
 using SteamKit2;
 using SteamKit2.Internal;
@@ -40,20 +41,23 @@ internal static class UserStatsUtils {
       }
 
       //first we enumerate all real achievements
-      foreach (KeyValue stat in keyValues.Children.Find(child => child.Name == "stats")?.Children ?? []) {
-        string? childTypeValue = stat.Children.Find(child => child.Name == "type")?.Value?.ToUpperInvariant();
+      foreach (KeyValue stat in keyValues.Children.FirstOrDefault(child => child.Name == "stats")?.Children ?? []) {
+        string? childTypeValue = stat.Children.FirstOrDefault(child => child.Name == "type")?.Value?.ToUpperInvariant();
         if (childTypeValue == "4" || childTypeValue == "ACHIEVEMENTS") {
-          foreach (KeyValue achievement in stat.Children.Find(child => child.Name == "bits")?.Children ?? []) {
+          foreach (KeyValue achievement in stat.Children.FirstOrDefault(child => child.Name == "bits")?.Children ?? []) {
             if (int.TryParse(achievement.Name, out int bitNum)) {
               if (uint.TryParse(stat.Name, out uint statNum)) {
-                uint? stat_value = response?.stats?.Find(statElement => statElement.stat_id == statNum)?.stat_value;
+                uint? stat_value = response?.stats?.FirstOrDefault(statElement => statElement.stat_id == statNum)?.stat_value;
                 bool isSet = stat_value != null && (stat_value & (uint) 1 << bitNum) != 0;
 
-                bool restricted = achievement.Children.Find(child => child.Name == "permission" && child.Value != null) != null;
+                bool restricted = achievement.Children.FirstOrDefault(child => child.Name == "permission" && child.Value != null) != null;
 
-                string? dependancyName = achievement.Children.Find(child => child.Name == "progress") == null ? "" : achievement.Children.Find(child => child.Name == "progress")?.Children?.Find(child => child.Name == "value")?.Children?.Find(child => child.Name == "operand1")?.Value;
+                KeyValue? progress = achievement.Children.FirstOrDefault(child => child.Name == "progress");
+                string? dependancyName = progress == null
+                  ? ""
+                  : progress.Children.FirstOrDefault(child => child.Name == "value")?.Children?.FirstOrDefault(child => child.Name == "operand1")?.Value;
 
-                string? rawValue = achievement.Children.Find(child => child.Name == "progress") == null ? "0" : achievement.Children.Find(child => child.Name == "progress")!.Children.Find(child => child.Name == "max_val")?.Value;
+                string? rawValue = progress == null ? "0" : progress.Children.FirstOrDefault(child => child.Name == "max_val")?.Value;
                 if (!uint.TryParse(rawValue, out uint dependancyValue)) {
                   logger.Error($"App: {response?.game_id}: Failed to parse dependency value.");
                   logger.Error($"Stat: {stat.Name}, Achievement: {achievement.Name}, RawValue: '{rawValue ?? "null"}'");
@@ -61,29 +65,8 @@ internal static class UserStatsUtils {
                 }
 
                 string lang = "english";
-
-                //Dictionary<string, string> countryLanguageMap = new()
-                //{
-                //  { "portuguese (brazil)", "brazilian" },
-                //  { "korean", "koreana" },
-                //  { "chinese (traditional)", "tchinese" },
-                //  { "chinese (simplified)", "schinese" }
-                //};
-
-                //if (countryLanguageMap.TryGetValue(lang, out string? value)) {
-                //  lang = value;
-                //}
-                //else {
-                //  if (lang.IndexOf('(', StringComparison.Ordinal) > 0) {
-                //    lang = lang[..(lang.IndexOf('(', StringComparison.Ordinal) - 1)];
-                //  }
-                //}
-                //if (achievement.Children.Find(child => child.Name == "display")?.Children?.Find(child => child.Name == "name")?.Children?.Find(child => child.Name == lang) == null) {
-                //  lang = "english"; // Fallback
-                //}
-
-                string? name = achievement.Children.Find(child => child.Name == "display")?.Children?.Find(child => child.Name == "name")?.Children?.Find(child => child.Name == lang)?.Value;
-                string? apiName = achievement.Children.Find(child => child.Name == "name")?.Value;
+                string? name = achievement.Children.FirstOrDefault(child => child.Name == "display")?.Children?.FirstOrDefault(child => child.Name == "name")?.Children?.FirstOrDefault(child => child.Name == lang)?.Value;
+                string? apiName = achievement.Children.FirstOrDefault(child => child.Name == "name")?.Value;
                 result.Add(new StatData() {
                   StatNum = statNum,
                   BitNum = bitNum,
@@ -103,14 +86,14 @@ internal static class UserStatsUtils {
         }
       }
       //Now we update all dependancies
-      foreach (KeyValue stat in keyValues.Children.Find(child => child.Name == "stats")?.Children ?? []) {
-        string? childTypeValue = stat.Children.Find(child => child.Name == "type")?.Value?.ToUpperInvariant();
+      foreach (KeyValue stat in keyValues.Children.FirstOrDefault(child => child.Name == "stats")?.Children ?? []) {
+        string? childTypeValue = stat.Children.FirstOrDefault(child => child.Name == "type")?.Value?.ToUpperInvariant();
         if (childTypeValue == "1" || childTypeValue == "INT") {
           if (uint.TryParse(stat.Name, out uint statNum)) {
-            bool restricted = int.TryParse(stat.Children.Find(child => child.Name == "permission")?.Value, out int value) && value > 1;
-            string? name = stat.Children.Find(child => child.Name == "name")?.Value;
+            bool restricted = int.TryParse(stat.Children.FirstOrDefault(child => child.Name == "permission")?.Value, out int value) && value > 1;
+            string? name = stat.Children.FirstOrDefault(child => child.Name == "name")?.Value;
             if (name != null) {
-              StatData? parentStat = result.Find(item => item.DependancyName == name);
+              StatData? parentStat = result.FirstOrDefault(item => item.DependancyName == name);
               if (parentStat != null) {
                 parentStat.Dependancy = statNum;
                 if (restricted && !parentStat.Restricted) {
@@ -130,7 +113,7 @@ internal static class UserStatsUtils {
       yield break; //it should never happen
     }
 
-    CMsgClientStoreUserStats2.Stats? currentstat = statsToSet.Find(stat => stat.stat_id == statToSet.StatNum);
+    CMsgClientStoreUserStats2.Stats? currentstat = statsToSet.FirstOrDefault(stat => stat.stat_id == statToSet.StatNum);
     if (currentstat == null) {
       currentstat = new CMsgClientStoreUserStats2.Stats() {
         stat_id = statToSet.StatNum,
@@ -148,7 +131,7 @@ internal static class UserStatsUtils {
     }
 
     if (!string.IsNullOrEmpty(statToSet.DependancyName)) {
-      CMsgClientStoreUserStats2.Stats? dependancystat = statsToSet.Find(stat => stat.stat_id == statToSet.Dependancy);
+      CMsgClientStoreUserStats2.Stats? dependancystat = statsToSet.FirstOrDefault(stat => stat.stat_id == statToSet.Dependancy);
       if (dependancystat == null) {
         dependancystat = new CMsgClientStoreUserStats2.Stats() {
           stat_id = statToSet.Dependancy,
