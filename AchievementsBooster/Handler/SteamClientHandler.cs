@@ -259,7 +259,7 @@ internal sealed class SteamClientHandler : ClientMsgHandler {
 
       try {
         await Task.Delay(RequestDelay, cancellationToken).ConfigureAwait(false);
-        productInfoResultSet = await Bot.SteamApps.PICSGetProductInfo(request.ToEnumerable(), []).ToLongRunningTask().ConfigureAwait(false);
+        productInfoResultSet = await Bot.SteamApps.PICSGetProductInfo([request], []).ToLongRunningTask().ConfigureAwait(false);
       }
       catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
         throw;

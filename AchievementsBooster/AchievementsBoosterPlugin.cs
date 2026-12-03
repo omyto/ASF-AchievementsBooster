@@ -5,6 +5,7 @@ using System.Composition;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+using System.Threading;
 using System.Threading.Tasks;
 using AchievementsBooster.Helper;
 using AchievementsBooster.Storage;
@@ -17,7 +18,7 @@ using SteamKit2;
 namespace AchievementsBooster;
 
 [Export(typeof(IPlugin))]
-public sealed class AchievementsBoosterPlugin : IASF, IBot, IBotConnection, IBotModules, IBotSteamClient, IBotCommand2, IGitHubPluginUpdates {
+public sealed class AchievementsBoosterPlugin : IASF, IBot, IBotConnection, IBotModules, IBotSteamClient, IBotCommand, IGitHubPluginUpdates {
 
   private static readonly ConcurrentDictionary<Bot, Booster> Boosters = new();
 
@@ -31,7 +32,7 @@ public sealed class AchievementsBoosterPlugin : IASF, IBot, IBotConnection, IBot
 
   public string RepositoryName => "omyto/ASF-AchievementsBooster";
 
-  public Task OnLoaded() {
+  public Task OnLoaded(CancellationToken cancellationToken = default) {
     ASF.ArchiLogger.LogGenericInfo("** Achievements Booster | Automatically boosting achievements while farming cards **");
     GlobalCache? globalCache = GlobalCache.LoadFromDatabase();
     if (globalCache != null) {
@@ -54,7 +55,7 @@ public sealed class AchievementsBoosterPlugin : IASF, IBot, IBotConnection, IBot
 
   /** IASF */
 
-  public Task OnASFInit(IReadOnlyDictionary<string, JsonElement>? additionalConfigProperties) {
+  public Task OnASFInit(IReadOnlyDictionary<string, JsonElement>? additionalConfigProperties, CancellationToken cancellationToken = default) {
     if (additionalConfigProperties != null && additionalConfigProperties.Count > 0) {
       if (additionalConfigProperties.TryGetValue(BoosterShared.PluginName, out JsonElement configValue)) {
         BoosterGlobalConfig? config = configValue.ToJsonObject<BoosterGlobalConfig>();
@@ -69,9 +70,9 @@ public sealed class AchievementsBoosterPlugin : IASF, IBot, IBotConnection, IBot
 
   /** IBot */
 
-  public Task OnBotInit(Bot bot) => Task.CompletedTask;
+  public Task OnBotInit(Bot bot, CancellationToken cancellationToken = default) => Task.CompletedTask;
 
-  public Task OnBotDestroy(Bot bot) {
+  public Task OnBotDestroy(Bot bot, CancellationToken cancellationToken = default) {
     ArgumentNullException.ThrowIfNull(bot);
     if (Boosters.TryRemove(bot, out Booster? booster)) {
       Logger.Shared.Trace($"Destroy booster for bot: {bot.BotName}");
@@ -82,20 +83,20 @@ public sealed class AchievementsBoosterPlugin : IASF, IBot, IBotConnection, IBot
 
   /** IBotConnection */
 
-  public Task OnBotDisconnected(Bot bot, EResult reason) => GetBooster(bot).OnDisconnected(reason);
+  public Task OnBotDisconnected(Bot bot, EResult reason, CancellationToken cancellationToken = default) => GetBooster(bot).OnDisconnected(reason);
 
-  public Task OnBotLoggedOn(Bot bot) => GetBooster(bot).OnLoggedOn(bot);
+  public Task OnBotLoggedOn(Bot bot, CancellationToken cancellationToken = default) => GetBooster(bot).OnLoggedOn(bot);
 
   /** IBotModules */
 
-  public Task OnBotInitModules(Bot bot, IReadOnlyDictionary<string, JsonElement>? additionalConfigProperties = null)
+  public Task OnBotInitModules(Bot bot, IReadOnlyDictionary<string, JsonElement>? additionalConfigProperties = null, CancellationToken cancellationToken = default)
     => GetBooster(bot).OnInitModules(additionalConfigProperties);
 
   /** IBotSteamClient */
 
-  public Task OnBotSteamCallbacksInit(Bot bot, CallbackManager callbackManager) => GetBooster(bot).OnSteamCallbacksInit(callbackManager);
+  public Task OnBotSteamCallbacksInit(Bot bot, CallbackManager callbackManager, CancellationToken cancellationToken = default) => GetBooster(bot).OnSteamCallbacksInit(callbackManager);
 
-  public Task<IReadOnlyCollection<ClientMsgHandler>?> OnBotSteamHandlersInit(Bot bot) {
+  public Task<IReadOnlyCollection<ClientMsgHandler>?> OnBotSteamHandlersInit(Bot bot, CancellationToken cancellationToken = default) {
     ArgumentNullException.ThrowIfNull(bot);
     Booster booster = new(bot);
     if (Boosters.TryAdd(bot, booster)) {
@@ -107,6 +108,6 @@ public sealed class AchievementsBoosterPlugin : IASF, IBot, IBotConnection, IBot
   }
 
   /** IBotCommand */
-  public Task<string?> OnBotCommand(Bot bot, EAccess access, string message, string[] args, ulong steamID = 0)
+  public Task<string?> OnBotCommand(Bot bot, EBotUserAccess access, string message, string[] args, ulong steamID = 0, CancellationToken cancellationToken = default)
     => CommandsCoordinator.OnBotCommand(bot, access, message, args, steamID);
 }

@@ -19,9 +19,9 @@ namespace AchievementsBooster;
 
 internal static class CommandsCoordinator {
 
-  internal static async Task<string?> OnBotCommand(Bot bot, EAccess access, string _/*message*/, string[] args, ulong steamID) {
+  internal static async Task<string?> OnBotCommand(Bot bot, EBotUserAccess access, string _/*message*/, string[] args, ulong steamID) {
     if (!Enum.IsDefined(access)) {
-      throw new InvalidEnumArgumentException(nameof(access), (int) access, typeof(EAccess));
+      throw new InvalidEnumArgumentException(nameof(access), (int) access, typeof(EBotUserAccess));
     }
 
     if (args == null || args.Length == 0) {
@@ -54,7 +54,7 @@ internal static class CommandsCoordinator {
 
   // Generic
 
-  private static async Task<string?> InvokeBot(EAccess access, Bot bot, string methodName, Type[]? types = null, object[]? parameters = null, EAccess accessRequired = EAccess.Master) {
+  private static async Task<string?> InvokeBot(EBotUserAccess access, Bot bot, string methodName, Type[]? types = null, object[]? parameters = null, EBotUserAccess accessRequired = EBotUserAccess.Master) {
     if (access < accessRequired) {
       return null;
     }
@@ -75,13 +75,13 @@ internal static class CommandsCoordinator {
     }
   }
 
-  private static async Task<string?> InvokeBots(EAccess access, string botNames, ulong steamID, string methodName, Type[]? types = null, object[]? parameters = null, EAccess accessRequired = EAccess.Master) {
+  private static async Task<string?> InvokeBots(EBotUserAccess access, string botNames, ulong steamID, string methodName, Type[]? types = null, object[]? parameters = null, EBotUserAccess accessRequired = EBotUserAccess.Master) {
     ArgumentException.ThrowIfNullOrEmpty(botNames);
 
     HashSet<Bot>? bots = Bot.GetBots(botNames);
 
     if (bots == null || bots.Count == 0) {
-      return access >= EAccess.Owner ? Commands.FormatStaticResponse(string.Format(CultureInfo.CurrentCulture, Strings.BotNotFound, botNames)) : null;
+      return access >= EBotUserAccess.Owner ? Commands.FormatStaticResponse(string.Format(CultureInfo.CurrentCulture, Strings.BotNotFound, botNames)) : null;
     }
 
     IList<string?> results = await Utilities.InParallel(bots.Select(bot => Task.Run(() => InvokeBot(Commands.GetProxyAccess(bot, access, steamID), bot, methodName, types, parameters, accessRequired)))).ConfigureAwait(false);
@@ -92,30 +92,30 @@ internal static class CommandsCoordinator {
   }
 
   // -- Debug data dumper
-  private static async Task<string?> ResponseDebug(EAccess access, Bot bot, string[] args)
-    => await InvokeBot(access, bot, nameof(Booster.Debug), [typeof(string[])], [args], EAccess.Master).ConfigureAwait(false);
+  private static async Task<string?> ResponseDebug(EBotUserAccess access, Bot bot, string[] args)
+    => await InvokeBot(access, bot, nameof(Booster.Debug), [typeof(string[])], [args], EBotUserAccess.Master).ConfigureAwait(false);
 
   // -- Start
 
-  private static async Task<string?> ResponseStart(EAccess access, Bot bot)
-    => await InvokeBot(access, bot, nameof(Booster.Start), [typeof(uint)], [(uint) 0], EAccess.Master).ConfigureAwait(false);
+  private static async Task<string?> ResponseStart(EBotUserAccess access, Bot bot)
+    => await InvokeBot(access, bot, nameof(Booster.Start), [typeof(uint)], [(uint) 0], EBotUserAccess.Master).ConfigureAwait(false);
 
-  private static async Task<string?> ResponseStart(EAccess access, string botNames, ulong steamID = 0)
-    => await InvokeBots(access, botNames, steamID, nameof(Booster.Start), [typeof(uint)], [(uint) 0], EAccess.Master).ConfigureAwait(false);
+  private static async Task<string?> ResponseStart(EBotUserAccess access, string botNames, ulong steamID = 0)
+    => await InvokeBots(access, botNames, steamID, nameof(Booster.Start), [typeof(uint)], [(uint) 0], EBotUserAccess.Master).ConfigureAwait(false);
 
   // -- Stop
 
-  private static async Task<string?> ResponseStop(EAccess access, Bot bot)
-    => await InvokeBot(access, bot, nameof(Booster.Stop), null, null, EAccess.Master).ConfigureAwait(false);
+  private static async Task<string?> ResponseStop(EBotUserAccess access, Bot bot)
+    => await InvokeBot(access, bot, nameof(Booster.Stop), null, null, EBotUserAccess.Master).ConfigureAwait(false);
 
-  private static async Task<string?> ResponseStop(EAccess access, string botNames, ulong steamID = 0)
-    => await InvokeBots(access, botNames, steamID, nameof(Booster.Stop), null, null, EAccess.Master).ConfigureAwait(false);
+  private static async Task<string?> ResponseStop(EBotUserAccess access, string botNames, ulong steamID = 0)
+    => await InvokeBots(access, botNames, steamID, nameof(Booster.Stop), null, null, EBotUserAccess.Master).ConfigureAwait(false);
 
   // -- Status
 
-  private static async Task<string?> ResponseStatus(EAccess access, Bot bot)
-  => await InvokeBot(access, bot, nameof(Booster.GetStatus), null, null, EAccess.Master).ConfigureAwait(false);
+  private static async Task<string?> ResponseStatus(EBotUserAccess access, Bot bot)
+  => await InvokeBot(access, bot, nameof(Booster.GetStatus), null, null, EBotUserAccess.Master).ConfigureAwait(false);
 
-  private static async Task<string?> ResponseStatus(EAccess access, string botNames, ulong steamID = 0)
-    => await InvokeBots(access, botNames, steamID, nameof(Booster.GetStatus), null, null, EAccess.Master).ConfigureAwait(false);
+  private static async Task<string?> ResponseStatus(EBotUserAccess access, string botNames, ulong steamID = 0)
+    => await InvokeBots(access, botNames, steamID, nameof(Booster.GetStatus), null, null, EBotUserAccess.Master).ConfigureAwait(false);
 }
