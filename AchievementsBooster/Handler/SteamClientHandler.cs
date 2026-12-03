@@ -144,6 +144,8 @@ internal sealed class SteamClientHandler : ClientMsgHandler {
   private async Task<AchievementRates?> GetGameAchievements(uint appid, CancellationToken cancellationToken) {
     ArgumentNullException.ThrowIfNull(Client);
     ArgumentNullException.ThrowIfNull(UnifiedPlayerService);
+    SteamUnifiedMessages? unifiedMessages = UnifiedPlayerService.UnifiedMessages;
+    ArgumentNullException.ThrowIfNull(unifiedMessages);
 
     if (!Client.IsConnected) {
       throw new BotDisconnectedException();
@@ -158,7 +160,10 @@ internal sealed class SteamClientHandler : ClientMsgHandler {
 
     try {
       await Task.Delay(RequestDelay, cancellationToken).ConfigureAwait(false);
-      response = await UnifiedPlayerService.GetGameAchievements(request).ToLongRunningTask().ConfigureAwait(false);
+      // The generated Player RPC wrappers can be trimmed from OS-specific ASF builds.
+      response = await unifiedMessages.SendMessage<CPlayer_GetGameAchievements_Request, CPlayer_GetGameAchievements_Response>(
+        "Player.GetGameAchievements#1", request, UnifiedPlayerService.Model
+      ).ToLongRunningTask().ConfigureAwait(false);
     }
     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
       throw;
@@ -192,6 +197,8 @@ internal sealed class SteamClientHandler : ClientMsgHandler {
   internal async Task<List<AchievementProgress>?> GetAchievementsProgress(List<uint> appids, CancellationToken cancellationToken) {
     ArgumentNullException.ThrowIfNull(Client);
     ArgumentNullException.ThrowIfNull(UnifiedPlayerService);
+    SteamUnifiedMessages? unifiedMessages = UnifiedPlayerService.UnifiedMessages;
+    ArgumentNullException.ThrowIfNull(unifiedMessages);
 
     if (!Client.IsConnected) {
       throw new BotDisconnectedException();
@@ -207,7 +214,9 @@ internal sealed class SteamClientHandler : ClientMsgHandler {
 
     try {
       await Task.Delay(RequestDelay, cancellationToken).ConfigureAwait(false);
-      response = await UnifiedPlayerService.GetAchievementsProgress(request).ToLongRunningTask().ConfigureAwait(false);
+      response = await unifiedMessages.SendMessage<CPlayer_GetAchievementsProgress_Request, CPlayer_GetAchievementsProgress_Response>(
+        "Player.GetAchievementsProgress#1", request, UnifiedPlayerService.Model
+      ).ToLongRunningTask().ConfigureAwait(false);
     }
     catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) {
       throw;
