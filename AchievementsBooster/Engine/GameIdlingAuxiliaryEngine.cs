@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using AchievementsBooster.Model;
@@ -21,7 +22,7 @@ internal sealed class GameIdlingAuxiliaryEngine : BoostingEngineBase {
     try {
       while (ArchiBoostableAppsPlayedWhileIdle.Count > 0 && results.Count < count) {
         cancellationToken.ThrowIfCancellationRequested();
-        uint appID = ArchiBoostableAppsPlayedWhileIdle.Peek();
+        uint appID = ArchiBoostableAppsPlayedWhileIdle.First();
         AppBoostInfo? app = await Booster.AppRepository.GetBoostableApp(appID, cancellationToken).ConfigureAwait(false);
         if (app != null) {
           results.Add(app);
