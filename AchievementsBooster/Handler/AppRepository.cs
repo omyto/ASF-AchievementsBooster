@@ -224,7 +224,7 @@ internal sealed class AppRepository(Booster booster) {
       return null;
     }
 
-    int unlockableAchievementsCount = remainingAchievements.Count(e => !e.Restricted);
+    int unlockableAchievementsCount = remainingAchievements.Count(e => e.CanUnlock);
     if (unlockableAchievementsCount == 0) {
       _ = UnboostableApps.Add(appID);
       Booster.Logger.Info(string.Format(CultureInfo.CurrentCulture, Messages.NoUnlockableStats, product.FullName));

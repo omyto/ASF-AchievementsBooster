@@ -53,7 +53,7 @@ public sealed class AppBoostInfo {
     List<StatData> remainingAchievements = response.StatDatas.Where(e => !e.IsSet).ToList();
     RemainingAchievementsCount = remainingAchievements.Count;
 
-    List<StatData> unlockableAchievements = remainingAchievements.Where(e => !e.Restricted).ToList();
+    List<StatData> unlockableAchievements = remainingAchievements.Where(e => e.CanUnlock).ToList();
     UnlockableAchievementsCount = unlockableAchievements.Count;
 
     if (UnlockableAchievementsCount == 0) {
