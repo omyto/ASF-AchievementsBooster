@@ -46,7 +46,6 @@ internal static class UserStatsUtils {
       }
 
       List<KeyValue> schemaStats = keyValues.Children.FirstOrDefault(child => child.Name == "stats")?.Children ?? [];
-      ILookup<string?, KeyValue> statsByName = schemaStats.ToLookup(stat => stat["name"].Value, StringComparer.Ordinal);
       //first we enumerate all real achievements
       foreach (KeyValue stat in schemaStats) {
         string? childTypeValue = stat.Children.FirstOrDefault(child => child.Name == "type")?.Value?.ToUpperInvariant();
@@ -73,7 +72,7 @@ internal static class UserStatsUtils {
                   StatValue = stat_value ?? 0,
                   APIName = apiName ?? string.Empty,
                 };
-                if (progress != null && !TryResolveDependency(data, progress, statsByName, response)) {
+                if (progress != null && !TryResolveDependency(data, progress, schemaStats, response)) {
                   data.HasUnsupportedProgress = true;
                   logger.Warning($"App {response.game_id}, achievement {data.APIName}: unsupported progress dependency '{data.DependancyName}', max_val '{progress["max_val"].Value}'.");
                 }
@@ -91,19 +90,30 @@ internal static class UserStatsUtils {
     return result;
   }
 
-  private static bool TryResolveDependency(StatData data, KeyValue progress, ILookup<string?, KeyValue> statsByName, CMsgClientGetUserStatsResponse response) {
+  private static bool TryResolveDependency(StatData data, KeyValue progress, List<KeyValue> schemaStats, CMsgClientGetUserStatsResponse response) {
     KeyValue expression = progress["value"];
     data.DependancyName = expression["operand1"].Value;
     if (string.IsNullOrEmpty(data.DependancyName)) {
       return false;
     }
 
-    KeyValue[] matches = statsByName[data.DependancyName].Take(2).ToArray();
-    if (matches.Length != 1 || !uint.TryParse(matches[0].Name, out uint statId) || statId == data.StatNum) {
+    KeyValue? dependency = null;
+    foreach (KeyValue statDefinition in schemaStats) {
+      if (!string.Equals(statDefinition["name"].Value, data.DependancyName, StringComparison.Ordinal)) {
+        continue;
+      }
+
+      if (dependency != null) {
+        return false;
+      }
+
+      dependency = statDefinition;
+    }
+
+    if (dependency == null || !uint.TryParse(dependency.Name, out uint statId) || statId == data.StatNum) {
       return false;
     }
 
-    KeyValue dependency = matches[0];
     data.Dependancy = statId;
     data.Restricted |= int.TryParse(dependency["permission"].Value, out int permission) && permission > 1;
 
