@@ -4,19 +4,32 @@ using Mono.Cecil;
 
 const string pluginFileName = "AchievementsBooster.dll";
 
-if (args.Length == 0) {
+bool smokeTest = args.Length > 0 && args[0] == "--smoke";
+if (smokeTest) {
+  args = args[1..];
+}
+
+if (args.Length == 0 || (smokeTest && (args.Length > 2 || !args[0].EndsWith(".zip", StringComparison.OrdinalIgnoreCase)))) {
   Console.Error.WriteLine("Usage: dotnet run --project tools/TrimCheck.csproj -- <plugin.zip|plugin.dll> [<ASF-variant.zip> ...]");
+  Console.Error.WriteLine("       dotnet run --project tools/TrimCheck.csproj -- --smoke <plugin.zip> [<ASF-win-x64.zip>]");
+  return 2;
+}
+
+if (smokeTest && (!OperatingSystem.IsWindows() || System.Runtime.InteropServices.RuntimeInformation.OSArchitecture != System.Runtime.InteropServices.Architecture.X64)) {
+  Console.Error.WriteLine("The runtime smoke test requires Windows x64.");
   return 2;
 }
 
 byte[] pluginBytes;
 Version referencedAsfVersion;
+Version pluginVersion;
 try {
   pluginBytes = Path.GetExtension(args[0]).Equals(".zip", StringComparison.OrdinalIgnoreCase)
     ? ReadArchiveEntry(args[0], pluginFileName)
     : File.ReadAllBytes(args[0]);
   using MemoryStream pluginStream = new(pluginBytes, writable: false);
   using ModuleDefinition plugin = ModuleDefinition.ReadModule(pluginStream);
+  pluginVersion = plugin.Assembly.Name.Version;
   referencedAsfVersion = plugin.AssemblyReferences.FirstOrDefault(reference => reference.Name == "ArchiSteamFarm")?.Version
     ?? throw new InvalidDataException("The plugin does not reference ArchiSteamFarm.");
 }
@@ -26,7 +39,9 @@ catch (Exception exception) when (exception is IOException or InvalidDataExcepti
 }
 
 bool downloadAsf = args.Length == 1;
-string[] asfPackages = downloadAsf ? ["ASF-win-x64.zip", "ASF-linux-x64.zip"] : args[1..];
+string[] asfPackages = downloadAsf
+  ? (smokeTest ? ["ASF-win-x64.zip"] : ["ASF-win-x64.zip", "ASF-linux-x64.zip"])
+  : args[1..];
 using HttpClient? client = downloadAsf ? new HttpClient() : null;
 
 int exitCode = 0;
@@ -37,20 +52,26 @@ foreach (string asfPackage in asfPackages) {
       asfPath = await GetAsfPackage(client, referencedAsfVersion, asfPackage);
     }
 
-    byte[] bundle = ReadArchiveEntry(asfPath, "ArchiSteamFarm.exe", "ArchiSteamFarm");
+    byte[] bundle = smokeTest
+      ? ReadArchiveEntry(asfPath, "ArchiSteamFarm.exe")
+      : ReadArchiveEntry(asfPath, "ArchiSteamFarm.exe", "ArchiSteamFarm");
     using AsfBundle assemblies = new(bundle);
-    using MemoryStream pluginStream = new(pluginBytes, writable: false);
-    using ModuleDefinition plugin = ModuleDefinition.ReadModule(pluginStream, new ReaderParameters { AssemblyResolver = assemblies });
     Version asfVersion = assemblies.AsfVersion;
     if (downloadAsf ? referencedAsfVersion != asfVersion : referencedAsfVersion.Major != asfVersion.Major) {
       throw new InvalidDataException($"The plugin references ASF {referencedAsfVersion}, but the package contains ASF {asfVersion}.");
     }
 
+    if (smokeTest) {
+      return await TrimSmokeTest.Run(bundle, args[0], pluginBytes, pluginVersion, GetProjectDirectory()) ? 0 : 1;
+    }
+
+    using MemoryStream pluginStream = new(pluginBytes, writable: false);
+    using ModuleDefinition plugin = ModuleDefinition.ReadModule(pluginStream, new ReaderParameters { AssemblyResolver = assemblies });
     if (!Audit(plugin, Path.GetFileName(asfPath))) {
       exitCode = Math.Max(exitCode, 1);
     }
   }
-  catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or BadImageFormatException or OverflowException or HttpRequestException or OperationCanceledException) {
+  catch (Exception exception) when (exception is IOException or InvalidDataException or UnauthorizedAccessException or BadImageFormatException or OverflowException or HttpRequestException or OperationCanceledException or System.ComponentModel.Win32Exception) {
     Console.Error.WriteLine($"Could not check {asfPath}: {exception.Message}");
     exitCode = 2;
   }
@@ -58,9 +79,7 @@ foreach (string asfPackage in asfPackages) {
 return exitCode;
 
 static async Task<string> GetAsfPackage(HttpClient client, Version asfVersion, string packageName) {
-  string cacheRoot = AppContext.GetData("TrimCheck.AsfCacheDirectory") as string
-    ?? throw new InvalidDataException("TrimCheck's ASF cache directory is not configured.");
-  string cacheDirectory = Path.GetFullPath(Path.Combine(cacheRoot, asfVersion.ToString()));
+  string cacheDirectory = Path.Combine(GetProjectDirectory(), "TrimCheck", "ASF", asfVersion.ToString());
   string cachedPath = Path.Combine(cacheDirectory, packageName);
   if (File.Exists(cachedPath)) {
     Console.WriteLine($"Using cached {cachedPath}");
@@ -90,6 +109,9 @@ static async Task<string> GetAsfPackage(HttpClient client, Version asfVersion, s
   }
   return cachedPath;
 }
+
+static string GetProjectDirectory() => AppContext.GetData("TrimCheck.ProjectDirectory") as string
+  ?? throw new InvalidDataException("TrimCheck's project directory is not configured.");
 
 static byte[] ReadArchiveEntry(string path, params string[] entryNames) {
   using ZipArchive archive = ZipFile.OpenRead(path);

@@ -47,4 +47,20 @@ You can also pass a built `AchievementsBooster.dll` as the first argument to che
 | `1` | At least one package is missing a referenced API. |
 | `2` | The arguments are invalid, a download failed, or an input could not be checked. |
 
-Follow the metadata check with a runtime smoke test for plugin loading, reflection-based code, and Steam request and response handling.
+## Runtime smoke test
+
+On Windows x64, run this after building the plugin ZIP.
+
+```cmd
+tools\TrimSmokeTest.cmd
+```
+
+The runner uses `out/AchievementsBooster.zip` and the matching official `ASF-win-x64.zip` from the TrimCheck cache or GitHub. To test another build, pass the plugin ZIP first and an optional ASF `win-x64` ZIP second.
+
+```cmd
+tools\TrimSmokeTest.cmd out\AchievementsBooster.zip "C:\ASF\ASF-win-x64.zip"
+```
+
+The runner builds a probe against the ASF submodule and starts the bundled ASF executable with an isolated configuration. It checks plugin loading, playing-session callbacks, user stats parsing and updates, and achievement RPC response handling using synthetic packets. IPC and updates are disabled, and the test instance has no bot accounts.
+
+`TRIM-SMOKE PASS` means all probe checks passed. On failure the runner prints the error and keeps the temporary directory for inspection. This complements the metadata check by exercising selected paths in the shipped runtime.

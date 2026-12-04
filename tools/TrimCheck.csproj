@@ -11,10 +11,12 @@
     <TargetFramework>net11.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="TrimCheck.cs;TrimSmokeTest.cs" />
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
-    <RuntimeHostConfigurationOption Include="TrimCheck.AsfCacheDirectory" Value="$(MSBuildProjectDirectory)/TrimCheck/ASF" />
+    <RuntimeHostConfigurationOption Include="TrimCheck.ProjectDirectory" Value="$(MSBuildProjectDirectory)" />
   </ItemGroup>
 
   <Import Project="Sdk.targets" Sdk="Microsoft.NET.Sdk" />

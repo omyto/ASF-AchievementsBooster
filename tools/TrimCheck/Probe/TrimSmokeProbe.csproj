@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../ArchiSteamFarm/ArchiSteamFarm/ArchiSteamFarm.csproj" ExcludeAssets="all" Private="false" />
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" IncludeAssets="compile" />
+    <PackageReference Include="SteamKit2" IncludeAssets="compile" />
+    <PackageReference Include="System.Composition.AttributedModel" IncludeAssets="compile" />
+  </ItemGroup>
+</Project>
