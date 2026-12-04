@@ -15,9 +15,6 @@ public sealed class Logger {
   internal Logger(ArchiLogger archiLogger, string? pluginName = null) {
     ArchiLogger = archiLogger;
     PluginName = pluginName ?? BoosterShared.PluginName;
-#if DEBUG
-    PluginName = BoosterShared.PluginShortName;
-#endif
   }
 
   public void Trace(string message, [CallerMemberName] string? callerMethodName = null)

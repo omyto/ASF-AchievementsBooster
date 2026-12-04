@@ -22,7 +22,6 @@ internal static class BoosterShared {
 
   /** Constants */
   internal static string PluginName { get; } = "AchievementsBooster";
-  internal static string PluginShortName { get; } = "AchvBoost";
 
   [field: MaybeNull, AllowNull]
   internal static string ASFVersionS {
