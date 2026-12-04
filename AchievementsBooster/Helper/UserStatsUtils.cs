@@ -124,7 +124,7 @@ internal static class UserStatsUtils {
       return false;
     }
 
-    CMsgClientGetUserStatsResponse.Stats? stat = response.stats.Find(item => item.stat_id == statId);
+    CMsgClientGetUserStatsResponse.Stats? stat = response.stats.FirstOrDefault(item => item.stat_id == statId);
     string? defaultValue = dependency["default"].Value;
     int currentValue = 0;
     if (stat != null) {
