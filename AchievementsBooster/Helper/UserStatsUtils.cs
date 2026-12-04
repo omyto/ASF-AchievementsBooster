@@ -72,9 +72,9 @@ internal static class UserStatsUtils {
                   StatValue = stat_value ?? 0,
                   APIName = apiName ?? string.Empty,
                 };
-                if (progress != null && !TryResolveDependency(data, progress, schemaStats, response)) {
+                if (progress != null && !TryResolveDependency(data, progress, schemaStats, response, out string? failureReason)) {
                   data.HasUnsupportedProgress = true;
-                  logger.Warning($"App {response.game_id}, achievement {data.APIName}: unsupported progress dependency '{data.DependancyName}', max_val '{progress["max_val"].Value}'.");
+                  logger.Warning($"App {response.game_id}, achievement {data.APIName}: unsupported progress dependency '{data.DependancyName ?? "<missing>"}', operation '{progress["value"]["operation"].Value ?? "<missing>"}', max_val '{progress["max_val"].Value ?? "<missing>"}': {failureReason}.");
                 }
                 result.Add(data);
 
@@ -90,10 +90,12 @@ internal static class UserStatsUtils {
     return result;
   }
 
-  private static bool TryResolveDependency(StatData data, KeyValue progress, List<KeyValue> schemaStats, CMsgClientGetUserStatsResponse response) {
+  private static bool TryResolveDependency(StatData data, KeyValue progress, List<KeyValue> schemaStats, CMsgClientGetUserStatsResponse response, out string? failureReason) {
+    failureReason = null;
     KeyValue expression = progress["value"];
     data.DependancyName = expression["operand1"].Value;
     if (string.IsNullOrEmpty(data.DependancyName)) {
+      failureReason = "missing progress value.operand1";
       return false;
     }
 
@@ -104,13 +106,25 @@ internal static class UserStatsUtils {
       }
 
       if (dependency != null) {
+        failureReason = "multiple schema stats have the dependency name";
         return false;
       }
 
       dependency = statDefinition;
     }
 
-    if (dependency == null || !uint.TryParse(dependency.Name, out uint statId) || statId == data.StatNum) {
+    if (dependency == null) {
+      failureReason = "dependency stat was not found in the schema";
+      return false;
+    }
+
+    if (!uint.TryParse(dependency.Name, out uint statId)) {
+      failureReason = $"invalid dependency stat ID '{dependency.Name}'";
+      return false;
+    }
+
+    if (statId == data.StatNum) {
+      failureReason = $"dependency references the achievement bitfield stat {statId}";
       return false;
     }
 
@@ -118,19 +132,30 @@ internal static class UserStatsUtils {
     data.Restricted |= int.TryParse(dependency["permission"].Value, out int permission) && permission > 1;
 
     string? operation = expression["operation"].Value;
-    if ((!string.IsNullOrEmpty(operation) && !operation.Equals("statvalue", StringComparison.OrdinalIgnoreCase)) ||
-        dependency["type"].Value?.ToUpperInvariant() is not ("1" or "INT") ||
-        !int.TryParse(progress["max_val"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out int target)) {
+    if (!string.IsNullOrEmpty(operation) && !operation.Equals("statvalue", StringComparison.OrdinalIgnoreCase)) {
+      failureReason = "unsupported progress operation (expected statvalue)";
       return false;
     }
 
-    CMsgClientGetUserStatsResponse.Stats? stat = response.stats.Find(item => item.stat_id == statId);
+    string? dependencyType = dependency["type"].Value;
+    if (dependencyType?.ToUpperInvariant() is not ("1" or "INT")) {
+      failureReason = $"unsupported dependency type '{dependencyType ?? "<missing>"}' (expected INT/1)";
+      return false;
+    }
+
+    if (!int.TryParse(progress["max_val"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out int target)) {
+      failureReason = "max_val is not a valid 32-bit integer target";
+      return false;
+    }
+
+    CMsgClientGetUserStatsResponse.Stats? stat = response.stats.FirstOrDefault(item => item.stat_id == statId);
     string? defaultValue = dependency["default"].Value;
     int currentValue = 0;
     if (stat != null) {
       currentValue = unchecked((int) stat.stat_value);
     }
     else if (defaultValue != null && !int.TryParse(defaultValue, NumberStyles.Float, CultureInfo.InvariantCulture, out currentValue)) {
+      failureReason = $"dependency default '{defaultValue}' is not a valid 32-bit integer";
       return false;
     }
 
