@@ -291,6 +291,10 @@ internal sealed class AppRepository(Booster booster) {
         { "asf-version",  BoosterShared.ASFVersionS }
       };
 
+      if (BoosterShared.PluginRevision is { } revision) {
+        headers.Add("ab-revision", revision);
+      }
+
       Dictionary<string, object> data = new() {
         { "appIds", ownedGames.ToArray() },
         { "restriction",  new Dictionary<string, object>() {
