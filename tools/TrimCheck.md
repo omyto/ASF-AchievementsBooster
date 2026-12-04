@@ -4,7 +4,7 @@ Run TrimCheck before publishing an AchievementsBooster release. It checks the pl
 
 ## Usage
 
-Install the .NET 10 SDK and build the plugin ZIP. On Windows, run the following from the repository root.
+Install the .NET 11 SDK and build the plugin ZIP. On Windows, run the following from the repository root.
 
 ```cmd
 tools\TrimCheck.cmd
