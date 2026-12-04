@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
@@ -25,6 +26,10 @@ public sealed class StatData {
   public uint StatValue { get; set; }
   public string APIName { get; set; } = string.Empty;
   public double Percentage { get; set; }
+
+  internal bool HasUnsupportedProgress { get; set; }
+  internal bool UpdateDependency { get; set; }
+  internal bool CanUnlock => !IsSet && !Restricted && !HasUnsupportedProgress;
 }
 
 internal static class UserStatsUtils {
@@ -40,77 +45,103 @@ internal static class UserStatsUtils {
         }
       }
 
+      List<KeyValue> schemaStats = keyValues.Children.FirstOrDefault(child => child.Name == "stats")?.Children ?? [];
       //first we enumerate all real achievements
-      foreach (KeyValue stat in keyValues.Children.FirstOrDefault(child => child.Name == "stats")?.Children ?? []) {
+      foreach (KeyValue stat in schemaStats) {
         string? childTypeValue = stat.Children.FirstOrDefault(child => child.Name == "type")?.Value?.ToUpperInvariant();
         if (childTypeValue == "4" || childTypeValue == "ACHIEVEMENTS") {
           foreach (KeyValue achievement in stat.Children.FirstOrDefault(child => child.Name == "bits")?.Children ?? []) {
-            if (int.TryParse(achievement.Name, out int bitNum)) {
+            if (int.TryParse(achievement.Name, out int bitNum) && (uint) bitNum < 32) {
               if (uint.TryParse(stat.Name, out uint statNum)) {
-                uint? stat_value = response?.stats?.FirstOrDefault(statElement => statElement.stat_id == statNum)?.stat_value;
+                uint? stat_value = response.stats.FirstOrDefault(statElement => statElement.stat_id == statNum)?.stat_value;
                 bool isSet = stat_value != null && (stat_value & (uint) 1 << bitNum) != 0;
 
                 bool restricted = achievement.Children.FirstOrDefault(child => child.Name == "permission" && child.Value != null) != null;
 
                 KeyValue? progress = achievement.Children.FirstOrDefault(child => child.Name == "progress");
-                string? dependancyName = progress == null
-                  ? ""
-                  : progress.Children.FirstOrDefault(child => child.Name == "value")?.Children?.FirstOrDefault(child => child.Name == "operand1")?.Value;
-
-                string? rawValue = progress == null ? "0" : progress.Children.FirstOrDefault(child => child.Name == "max_val")?.Value;
-                if (!uint.TryParse(rawValue, out uint dependancyValue)) {
-                  logger.Error($"App: {response?.game_id}: Failed to parse dependency value.");
-                  logger.Error($"Stat: {stat.Name}, Achievement: {achievement.Name}, RawValue: '{rawValue ?? "null"}'");
-                  return null;
-                }
-
                 string lang = "english";
                 string? name = achievement.Children.FirstOrDefault(child => child.Name == "display")?.Children?.FirstOrDefault(child => child.Name == "name")?.Children?.FirstOrDefault(child => child.Name == lang)?.Value;
                 string? apiName = achievement.Children.FirstOrDefault(child => child.Name == "name")?.Value;
-                result.Add(new StatData() {
+                StatData data = new() {
                   StatNum = statNum,
                   BitNum = bitNum,
                   IsSet = isSet,
                   Restricted = restricted,
-                  DependancyValue = dependancyValue,
-                  DependancyName = dependancyName,
-                  Dependancy = 0,
+                  DependancyName = string.Empty,
                   Name = name,
                   StatValue = stat_value ?? 0,
                   APIName = apiName ?? string.Empty,
-                });
-
-              }
-            }
-          }
-        }
-      }
-      //Now we update all dependancies
-      foreach (KeyValue stat in keyValues.Children.FirstOrDefault(child => child.Name == "stats")?.Children ?? []) {
-        string? childTypeValue = stat.Children.FirstOrDefault(child => child.Name == "type")?.Value?.ToUpperInvariant();
-        if (childTypeValue == "1" || childTypeValue == "INT") {
-          if (uint.TryParse(stat.Name, out uint statNum)) {
-            bool restricted = int.TryParse(stat.Children.FirstOrDefault(child => child.Name == "permission")?.Value, out int value) && value > 1;
-            string? name = stat.Children.FirstOrDefault(child => child.Name == "name")?.Value;
-            if (name != null) {
-              StatData? parentStat = result.FirstOrDefault(item => item.DependancyName == name);
-              if (parentStat != null) {
-                parentStat.Dependancy = statNum;
-                if (restricted && !parentStat.Restricted) {
-                  parentStat.Restricted = true;
+                };
+                if (progress != null && !TryResolveDependency(data, progress, schemaStats, response)) {
+                  data.HasUnsupportedProgress = true;
+                  logger.Warning($"App {response.game_id}, achievement {data.APIName}: unsupported progress dependency '{data.DependancyName}', max_val '{progress["max_val"].Value}'.");
                 }
+                result.Add(data);
+
               }
             }
           }
         }
       }
     }
+    else {
+      return null;
+    }
     return result;
   }
 
+  private static bool TryResolveDependency(StatData data, KeyValue progress, List<KeyValue> schemaStats, CMsgClientGetUserStatsResponse response) {
+    KeyValue expression = progress["value"];
+    data.DependancyName = expression["operand1"].Value;
+    if (string.IsNullOrEmpty(data.DependancyName)) {
+      return false;
+    }
+
+    KeyValue? dependency = null;
+    foreach (KeyValue statDefinition in schemaStats) {
+      if (!string.Equals(statDefinition["name"].Value, data.DependancyName, StringComparison.Ordinal)) {
+        continue;
+      }
+
+      if (dependency != null) {
+        return false;
+      }
+
+      dependency = statDefinition;
+    }
+
+    if (dependency == null || !uint.TryParse(dependency.Name, out uint statId) || statId == data.StatNum) {
+      return false;
+    }
+
+    data.Dependancy = statId;
+    data.Restricted |= int.TryParse(dependency["permission"].Value, out int permission) && permission > 1;
+
+    string? operation = expression["operation"].Value;
+    if ((!string.IsNullOrEmpty(operation) && !operation.Equals("statvalue", StringComparison.OrdinalIgnoreCase)) ||
+        dependency["type"].Value?.ToUpperInvariant() is not ("1" or "INT") ||
+        !int.TryParse(progress["max_val"].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out int target)) {
+      return false;
+    }
+
+    CMsgClientGetUserStatsResponse.Stats? stat = response.stats.Find(item => item.stat_id == statId);
+    string? defaultValue = dependency["default"].Value;
+    int currentValue = 0;
+    if (stat != null) {
+      currentValue = unchecked((int) stat.stat_value);
+    }
+    else if (defaultValue != null && !int.TryParse(defaultValue, NumberStyles.Float, CultureInfo.InvariantCulture, out currentValue)) {
+      return false;
+    }
+
+    data.DependancyValue = unchecked((uint) target);
+    data.UpdateDependency = currentValue < target;
+    return true;
+  }
+
   internal static IEnumerable<CMsgClientStoreUserStats2.Stats> GetStatsToSet(List<CMsgClientStoreUserStats2.Stats> statsToSet, StatData statToSet, bool set = true) {
-    if (statToSet == null) {
-      yield break; //it should never happen
+    if (statToSet == null || statToSet.Restricted || statToSet.HasUnsupportedProgress || (set && statToSet.IsSet) || (uint) statToSet.BitNum >= 32) {
+      yield break;
     }
 
     CMsgClientStoreUserStats2.Stats? currentstat = statsToSet.FirstOrDefault(stat => stat.stat_id == statToSet.StatNum);
@@ -130,7 +161,7 @@ internal static class UserStatsUtils {
       currentstat.stat_value &= ~statMask;
     }
 
-    if (!string.IsNullOrEmpty(statToSet.DependancyName)) {
+    if (set ? statToSet.UpdateDependency : !string.IsNullOrEmpty(statToSet.DependancyName)) {
       CMsgClientStoreUserStats2.Stats? dependancystat = statsToSet.FirstOrDefault(stat => stat.stat_id == statToSet.Dependancy);
       if (dependancystat == null) {
         dependancystat = new CMsgClientStoreUserStats2.Stats() {

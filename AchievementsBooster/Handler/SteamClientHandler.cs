@@ -81,6 +81,10 @@ internal sealed class SteamClientHandler : ClientMsgHandler {
     };
 
     List<CMsgClientStoreUserStats2.Stats> stats = UserStatsUtils.GetStatsToSet([], stat).ToList();
+    if (stats.Count == 0) {
+      return false;
+    }
+
     request.Body.stats.AddRange(stats);
     Client.Send(request);
     StoreUserStatsResponseCallback response = await new AsyncJob<StoreUserStatsResponseCallback>(Client, request.SourceJobID).ToLongRunningTask().ConfigureAwait(false);

@@ -18,6 +18,9 @@ ArchiSteamFarm/ArchiSteamFarm/logs
 # Ignore standard out folders for publishing
 **/out
 
+# ASF packages downloaded by TrimCheck
+/tools/TrimCheck/ASF/
+
 # JetBrains Rider
 .idea/
 

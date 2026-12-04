@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Threading;
 using AchievementsBooster.Model;
 using ArchiSteamFarm.Core;
@@ -21,7 +22,6 @@ internal static class BoosterShared {
 
   /** Constants */
   internal static string PluginName { get; } = "AchievementsBooster";
-  internal static string PluginShortName { get; } = "AchvBoost";
 
   [field: MaybeNull, AllowNull]
   internal static string ASFVersionS {
@@ -38,6 +38,8 @@ internal static class BoosterShared {
     }
   }
 
+  internal static string? PluginRevision { get; } = GetPluginRevision();
+
   internal static string PluginVersionS => PluginVersion.ToString();
 
   internal static TimeSpan OneSeconds { get; } = TimeSpan.FromSeconds(1);
@@ -45,6 +47,29 @@ internal static class BoosterShared {
   internal static TimeSpan FiveMinutes { get; } = TimeSpan.FromMinutes(5);
   internal static TimeSpan TenMinutes { get; } = TimeSpan.FromMinutes(10);
   internal static TimeSpan OneHour { get; } = TimeSpan.FromHours(1);
+
+  private static string? GetPluginRevision() {
+    string? informationalVersion = typeof(AchievementsBoosterPlugin).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion;
+    ReadOnlySpan<char> version = informationalVersion.AsSpan();
+    int metadataStart = version.IndexOf('+');
+    if (metadataStart < 0) {
+      return null;
+    }
+
+    ReadOnlySpan<char> metadata = version[(metadataStart + 1)..];
+    ReadOnlySpan<char> revision = metadata[(metadata.LastIndexOf('.') + 1)..];
+    if (revision.Length is not (40 or 64)) {
+      return null;
+    }
+
+    foreach (char digit in revision) {
+      if (!char.IsAsciiHexDigit(digit)) {
+        return null;
+      }
+    }
+
+    return revision[..7].ToString();
+  }
 
   internal static SemaphoreSlim GetProductInfoLock(uint productId)
     => ProductInfoLocks.GetOrAdd(productId, _ => new Lazy<SemaphoreSlim>(() => new SemaphoreSlim(1, 1))).Value;

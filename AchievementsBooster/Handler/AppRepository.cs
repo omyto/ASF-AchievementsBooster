@@ -224,7 +224,7 @@ internal sealed class AppRepository(Booster booster) {
       return null;
     }
 
-    int unlockableAchievementsCount = remainingAchievements.Count(e => !e.Restricted);
+    int unlockableAchievementsCount = remainingAchievements.Count(e => e.CanUnlock);
     if (unlockableAchievementsCount == 0) {
       _ = UnboostableApps.Add(appID);
       Booster.Logger.Info(string.Format(CultureInfo.CurrentCulture, Messages.NoUnlockableStats, product.FullName));
@@ -290,6 +290,10 @@ internal sealed class AppRepository(Booster booster) {
         { "ab-version", BoosterShared.PluginVersionS },
         { "asf-version",  BoosterShared.ASFVersionS }
       };
+
+      if (BoosterShared.PluginRevision is { } revision) {
+        headers.Add("ab-revision", revision);
+      }
 
       Dictionary<string, object> data = new() {
         { "appIds", ownedGames.ToArray() },
